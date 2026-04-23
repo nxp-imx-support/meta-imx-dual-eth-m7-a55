@@ -1,0 +1,32 @@
+From 573d14ea5931ecd79e01a1e45e842de31422f719 Mon Sep 17 00:00:00 2001
+From: Elena Popa <elena.popa@nxp.com>
+Date: Thu, 9 Apr 2026 14:58:09 +0300
+Subject: [PATCH] imx95: remove netc initialization
+
+Upstream-Status: Inappropriate
+
+Signed-off-by: Elena Popa <elena.popa@nxp.com>
+---
+ board/freescale/imx95_evk/imx95_evk.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/board/freescale/imx95_evk/imx95_evk.c b/board/freescale/imx95_evk/imx95_evk.c
+index 9790c610ac7..5e7c844d884 100644
+--- a/board/freescale/imx95_evk/imx95_evk.c
++++ b/board/freescale/imx95_evk/imx95_evk.c
+@@ -470,10 +470,10 @@ int board_init(void)
+ #endif
+ 
+ #if IS_ENABLED(CONFIG_TARGET_IMX95_19X19_EVK)
+-	netc_regulator_enable("regulator-m2-pwr", true);
++	//netc_regulator_enable("regulator-m2-pwr", true);
+ #endif
+ 
+-	netc_init();
++	//netc_init();
+ 
+ 	flexspi_nor_steup();
+ 
+-- 
+2.34.1
+

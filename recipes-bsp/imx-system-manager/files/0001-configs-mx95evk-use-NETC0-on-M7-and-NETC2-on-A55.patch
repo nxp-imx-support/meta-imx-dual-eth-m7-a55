@@ -1,0 +1,120 @@
+From c5548f22c896edf68be7e4311df0b5bc80b87cf3 Mon Sep 17 00:00:00 2001
+From: Elena Popa <elena.popa@nxp.com>
+Date: Thu, 9 Apr 2026 12:16:14 +0300
+Subject: [PATCH] configs: mx95evk: use NETC0 on M7 and NETC2 on A55
+
+Upstream-Status: Inappropriate
+
+Signed-off-by: Elena Popa <elena.popa@nxp.com>
+---
+ configs/mx95evk.cfg                   | 43 ++++++++++++++-------------
+ devices/MIMX95/configtool/netcmix.cfg |  3 +-
+ 2 files changed, 24 insertions(+), 22 deletions(-)
+
+diff --git a/configs/mx95evk.cfg b/configs/mx95evk.cfg
+index 9250d02..4dad553 100755
+--- a/configs/mx95evk.cfg
++++ b/configs/mx95evk.cfg
+@@ -408,11 +408,32 @@ SYSCTR_RD           READONLY
+ TSTMR2              OWNER
+ V2X_SHE1            OWNER
+ WDOG5               OWNER
++BLK_CTRL_NETCMIX    OWNER
++NETC                OWNER, test
++NETC0               OWNER
++NETC_ECAM1          OWNER
++NETC_IERB           OWNER
++NETC_LDID3          OWNER, kpa=0, sid=0x22
++NETC_PRB            OWNER
+ 
+ # Pins
+ 
+ PIN_GPIO_IO14       OWNER
+ PIN_GPIO_IO15       OWNER
++PIN_ENET1_MDC       OWNER
++PIN_ENET1_MDIO      OWNER
++PIN_ENET1_RD0       OWNER
++PIN_ENET1_RD1       OWNER
++PIN_ENET1_RD2       OWNER
++PIN_ENET1_RD3       OWNER
++PIN_ENET1_RX_CTL    OWNER
++PIN_ENET1_RXC       OWNER
++PIN_ENET1_TD0       OWNER
++PIN_ENET1_TD1       OWNER
++PIN_ENET1_TD2       OWNER
++PIN_ENET1_TD3       OWNER
++PIN_ENET1_TX_CTL    OWNER
++PIN_ENET1_TXC       OWNER
+ 
+ # Memory
+ 
+@@ -601,7 +622,6 @@ ADC                 OWNER
+ BLK_CTRL_CAMERAMIX  OWNER
+ BLK_CTRL_DISPLAYMIX OWNER
+ BLK_CTRL_HSIOMIX    OWNER
+-BLK_CTRL_NETCMIX    OWNER
+ BLK_CTRL_NPUMIX     OWNER
+ BLK_CTRL_VPUMIX     OWNER
+ CAMERA1             OWNER
+@@ -812,22 +832,17 @@ MU7_A               OWNER
+ MU8_A               OWNER
+ MU_ELE3             OWNER
+ MU_ELE4             OWNER
+-NETC                OWNER, test
+-NETC0               OWNER
+ NETC1               OWNER
+ NETC2               OWNER
+-NETC_ECAM           OWNER
++NETC_ECAM2          OWNER
+ NETC_EMDIO0         OWNER
+-NETC_IERB           OWNER
+ NETC_LDID1          OWNER, kpa=0, sid=0x20
+ NETC_LDID2          OWNER, kpa=0, sid=0x21
+-NETC_LDID3          OWNER, kpa=0, sid=0x22
+ NETC_LDID4          OWNER, kpa=0, sid=0x23
+ NETC_LDID5          OWNER, kpa=0, sid=0x24
+ NETC_LDID6          OWNER, kpa=0, sid=0x25
+ NETC_LDID7          OWNER, kpa=0, sid=0x26
+ NETC_LDID8          OWNER, kpa=0, sid=0x27
+-NETC_PRB            OWNER
+ NETC_TIMER0         OWNER
+ NETC_VSI0           OWNER
+ NETC_VSI1           OWNER
+@@ -898,20 +913,6 @@ PIN_DAP_TCLK_SWCLK   OWNER
+ PIN_DAP_TDI          OWNER
+ PIN_DAP_TDO_TRACESWO OWNER
+ PIN_DAP_TMS_SWDIO    OWNER
+-PIN_ENET1_MDC        OWNER
+-PIN_ENET1_MDIO       OWNER
+-PIN_ENET1_RD0        OWNER
+-PIN_ENET1_RD1        OWNER
+-PIN_ENET1_RD2        OWNER
+-PIN_ENET1_RD3        OWNER
+-PIN_ENET1_RX_CTL     OWNER
+-PIN_ENET1_RXC        OWNER
+-PIN_ENET1_TD0        OWNER
+-PIN_ENET1_TD1        OWNER
+-PIN_ENET1_TD2        OWNER
+-PIN_ENET1_TD3        OWNER
+-PIN_ENET1_TX_CTL     OWNER
+-PIN_ENET1_TXC        OWNER
+ PIN_ENET2_MDC        OWNER
+ PIN_ENET2_MDIO       OWNER
+ PIN_ENET2_RD0        OWNER
+diff --git a/devices/MIMX95/configtool/netcmix.cfg b/devices/MIMX95/configtool/netcmix.cfg
+index bdf2535..2c12d02 100755
+--- a/devices/MIMX95/configtool/netcmix.cfg
++++ b/devices/MIMX95/configtool/netcmix.cfg
+@@ -43,7 +43,8 @@ NETC:               DAISY_NETC_EMDC, DAISY_NETC_EMDIO, \
+ NETC0:              PD_NETC, MBC_E0=0.0-3
+ NETC1:              PD_NETC, MBC_E0=0.4-7
+ NETC2:              PD_NETC, MBC_E0=0.8-11
+-NETC_ECAM:          PD_NETC, MBC_E0=1.0-7
++NETC_ECAM1:         PD_NETC, MBC_E0=1.0-3
++NETC_ECAM2:         PD_NETC, MBC_E0=1.4-7
+ NETC_EMDIO0:        PD_NETC, MBC_E0=0.14-15, MBC_E0=0.17
+ NETC_IERB:          PD_NETC, MBC_E0=0.30-31, MBC_E0=2.10
+ NETC_LDID1:         PD_NETC, DFMT1, MDAC_E0=0
+-- 
+2.34.1
+

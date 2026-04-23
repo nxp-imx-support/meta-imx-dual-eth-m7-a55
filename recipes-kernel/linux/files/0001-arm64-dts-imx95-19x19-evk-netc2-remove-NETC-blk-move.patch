@@ -1,0 +1,123 @@
+From 199f6dde3a20479d5ac26fc456da6cae3b0275f9 Mon Sep 17 00:00:00 2001
+From: Elena Popa <elena.popa@nxp.com>
+Date: Thu, 9 Apr 2026 12:25:08 +0300
+Subject: [PATCH] arm64: dts: imx95-19x19-evk-netc2: remove NETC blk, move
+ ENETC2 on PBUS1
+
+Remove netcmix_blk_ctrl and netc_blk_ctrl. Define ENETC2 under ECAM
+PBUS1. Map the ENETC2 functions interrupts to PBUS1.
+
+Upstream-Status: Inappropriate
+
+Signed-off-by: Elena Popa <elena.popa@nxp.com>
+---
+ arch/arm64/boot/dts/freescale/Makefile        |  1 +
+ .../dts/freescale/imx95-19x19-evk-netc2.dts   | 84 +++++++++++++++++++
+ 2 files changed, 85 insertions(+)
+ create mode 100644 arch/arm64/boot/dts/freescale/imx95-19x19-evk-netc2.dts
+
+diff --git a/arch/arm64/boot/dts/freescale/Makefile b/arch/arm64/boot/dts/freescale/Makefile
+index 0bf63f8fff03..ba73df69d79c 100644
+--- a/arch/arm64/boot/dts/freescale/Makefile
++++ b/arch/arm64/boot/dts/freescale/Makefile
+@@ -715,6 +715,7 @@ dtb-$(CONFIG_ARCH_MXC) += imx95-19x19-evk-ap1302.dtb
+ 
+ dtb-$(CONFIG_ARCH_MXC) += imx95-19x19-evk-tja1104-rgmii.dtb imx95-19x19-evk-tja1104-rmii.dtb
+ dtb-$(CONFIG_ARCH_MXC) += imx95-19x19-evk-netc-rpmsg.dtb
++dtb-$(CONFIG_ARCH_MXC) += imx95-19x19-evk-netc2.dtb
+ 
+ imx95-19x19-evk-os08a20-dtbs := imx95-19x19-evk.dtb imx95-19x19-evk-os08a20.dtbo
+ dtb-$(CONFIG_ARCH_MXC) += imx95-19x19-evk-os08a20.dtb
+diff --git a/arch/arm64/boot/dts/freescale/imx95-19x19-evk-netc2.dts b/arch/arm64/boot/dts/freescale/imx95-19x19-evk-netc2.dts
+new file mode 100644
+index 000000000000..e9a65900c4b3
+--- /dev/null
++++ b/arch/arm64/boot/dts/freescale/imx95-19x19-evk-netc2.dts
+@@ -0,0 +1,84 @@
++// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
++/*
++ * Copyright 2024-2025 NXP
++ */
++
++#include "imx95-19x19-evk.dts"
++
++/ {
++	aliases {
++		/delete-property/ ethernet0;
++		/delete-property/ ethernet1;
++	};
++};
++
++/delete-node/ &netcmix_blk_ctrl;
++/delete-node/ &netc_blk_ctrl;
++
++/ {
++	soc {
++		pcie_4cb00000: pcie@4cb00000 {
++			compatible = "pci-host-ecam-generic";
++			reg = <0x0 0x4cb00000 0x0 0x100000>;
++			#address-cells = <3>;
++			#size-cells = <2>;
++			device_type = "pci";
++			msi-map = <0x180 &its 0x64 0x1>, //ENETC2 PF
++				  <0x190 &its 0x65 0x1>, //ENETC2 VF0
++				  <0x1a0 &its 0x66 0x1>; //ENETC2 VF1
++			iommu-map = <0x180 &smmu 0x24 0x1>,
++				    <0x190 &smmu 0x25 0x1>,
++				    <0x1a0 &smmu 0x26 0x1>;
++			bus-range = <0x1 0x1>;
++				 /* ENETC2 BAR0 - non-prefetchable memory */
++			ranges = <0x82000000 0x0 0x4cc80000  0x0 0x4cc80000  0x0 0x40000
++				 /* EMDIO BAR0 - non-prefetchable memory */
++				 0x82000000 0x0 0x4cce0000  0x0 0x4cce0000  0x0 0x20000
++				 /* EMDIO BAR2 - prefetchable memory */
++				 0xc2000000 0x0 0x4cd10000  0x0 0x4cd10000  0x0 0x10000>;
++			#interrupt-cells = <1>;
++			interrupt-map-mask = <0 0 0 7>;
++			interrupt-map = <0000 0 0 1 &gic 0 0 GIC_SPI 305 IRQ_TYPE_LEVEL_HIGH>;
++
++			netc_emdio: mdio@0,0 {
++				compatible = "fsl,imx95-netc-emdio";
++				reg = <0x010000 0 0 0 0>;
++				#address-cells = <1>;
++				#size-cells = <0>;
++				status = "disabled";
++			};
++
++			enetc_port2: ethernet@10,0 {
++				compatible = "fsl,imx95-enetc";
++				reg = <0x018000 0 0 0 0>;
++				nvmem-cells = <&eth_mac2>;
++				nvmem-cell-names = "mac-address";
++				status = "disabled";
++			};
++
++			rcec@1,0 {
++				reg = <0x010800 0 0 0 0>;
++				interrupts = <1>;
++			};
++		};
++	};
++};
++
++&netc_emdio {
++	pinctrl-names = "default";
++	phy-supply = <&reg_aqr_en>;
++	status = "okay";
++
++	ethphy2: ethernet-phy@8 {
++		compatible = "ethernet-phy-ieee802.3-c45";
++		reg = <8>;
++	};
++};
++
++&enetc_port2 {
++	phy-handle = <&ethphy2>;
++	phy-mode = "10gbase-r";
++	serdes-supply = <&reg_serdes_en>;
++	managed = "in-band-status";
++	status = "okay";
++};
+-- 
+2.34.1
+

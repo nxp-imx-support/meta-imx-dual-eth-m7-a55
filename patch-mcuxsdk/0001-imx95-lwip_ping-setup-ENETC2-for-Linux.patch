@@ -1,0 +1,222 @@
+From 1e8f017b6cb1a360ba30e1418489d03bd764a374 Mon Sep 17 00:00:00 2001
+From: Elena Popa <elena.popa@nxp.com>
+Date: Thu, 9 Apr 2026 12:12:41 +0300
+Subject: [PATCH] imx95: lwip_ping: setup ENETC2 for Linux
+
+Move ENETC2 on ECAM PBUS1. Configure ENETC0 to use the EMDIO port
+registers for PHY communication.
+
+Signed-off-by: Elena Popa <elena.popa@nxp.com>
+---
+ .../lwip_ping/freertos/cm7/hardware_init.c    | 49 ++----------
+ .../lwip_ping/freertos/cm7/pin_mux.c          | 80 -------------------
+ 2 files changed, 6 insertions(+), 123 deletions(-)
+
+diff --git a/_boards/imx95lpd5evk19/lwip_examples/lwip_ping/freertos/cm7/hardware_init.c b/_boards/imx95lpd5evk19/lwip_examples/lwip_ping/freertos/cm7/hardware_init.c
+index aecde5b23..9c3461231 100644
+--- a/_boards/imx95lpd5evk19/lwip_examples/lwip_ping/freertos/cm7/hardware_init.c
++++ b/_boards/imx95lpd5evk19/lwip_examples/lwip_ping/freertos/cm7/hardware_init.c
+@@ -65,7 +65,7 @@ static status_t ENETC0_MDIO_Init(void)
+     };
+ 
+     /* EMDIO init */
+-    mdioConfig.mdio.type = kNETC_EMdio;
++    mdioConfig.mdio.type = kNETC_ExternalMdio;
+     return  NETC_MDIOInit(&s_emdio_handle, &mdioConfig);
+ }
+ 
+@@ -82,7 +82,6 @@ static status_t ENETC0_EMDIORead(uint8_t phyAddr, uint8_t regAddr, uint16_t *pDa
+ static status_t ENETC0_PHY_Init(phy_handle_t *phy_handle, const phy_config_t *config)
+ {
+     status_t result            = kStatus_Success;
+-    pcal6408_handle_t handle;
+ 
+     /* MDIO init */
+     result = ENETC0_MDIO_Init();
+@@ -91,15 +90,6 @@ static status_t ENETC0_PHY_Init(phy_handle_t *phy_handle, const phy_config_t *co
+         return result;
+     }
+ 
+-    /* For a complete PHY reset of RTL8211FDI-CG, this pin must be asserted low for at least 10ms. And
+-     * wait for a further 72ms(for internal circuits settling time) before accessing the PHY register */
+-    BOARD_InitPCAL6408_I2C5(&handle);
+-    PCAL6408_SetDirection(&handle, (1 << BOARD_PCAL6408_ENET1_RST_B), kPCAL6408_Output);
+-    PCAL6408_ClearPins(&handle, (1 << BOARD_PCAL6408_ENET1_RST_B));
+-    SDK_DelayAtLeastUs(20000, SDK_DEVICE_MAXIMUM_CPU_CLOCK_FREQUENCY);
+-    PCAL6408_SetPins(&handle, (1 << BOARD_PCAL6408_ENET1_RST_B));
+-    SDK_DelayAtLeastUs(80000, SDK_DEVICE_MAXIMUM_CPU_CLOCK_FREQUENCY);
+-
+     /* Initialize PHY */
+     result = PHY_RTL8211F_Init(phy_handle, config);
+     return result;
+@@ -178,9 +168,6 @@ static status_t ENETC2_PHY_Init(phy_handle_t *phy_handle, const phy_config_t *co
+ 
+ void BOARD_InitHardware(void)
+ {
+-    pcal6524_handle_t handle1;
+-    pcal6408_handle_t handle2;
+-
+     /* clang-format off */
+     /* enetClk 666.66MHz */
+     hal_clk_t hal_enetclk = {
+@@ -211,22 +198,6 @@ void BOARD_InitHardware(void)
+         .did = HAL_POWER_PLATFORM_MIX_SLICE_IDX_NETC,
+         .st = hal_power_state_on,
+     };
+-    /* lpi2c5Clk 24MHz */
+-    hal_clk_t hal_lpi2c5ClkCfg = {
+-        .clk_id = hal_clock_lpi2c5,
+-        .pclk_id = hal_clock_osc24m,
+-        .div = 1,
+-        .enable_clk = true,
+-        .clk_round_opt = hal_clk_round_auto,
+-    };
+-    /* lpi2c7Clk 24MHz */
+-    hal_clk_t hal_lpi2c7ClkCfg = {
+-        .clk_id = hal_clock_lpi2c7,
+-        .pclk_id = hal_clock_osc24m,
+-        .div = 1,
+-        .enable_clk = true,
+-        .clk_round_opt = hal_clk_round_auto,
+-    };
+     /* clang-format on */
+ 
+     SM_Platform_Init();
+@@ -244,24 +215,11 @@ void BOARD_InitHardware(void)
+     HAL_ClockSetRootClk(&hal_enetclk);
+     HAL_ClockSetRootClk(&hal_enetrefclk);
+     HAL_ClockSetRootClk(&hal_enettimer1clk);
+-    HAL_ClockSetRootClk(&hal_lpi2c5ClkCfg);
+-    HAL_ClockSetRootClk(&hal_lpi2c7ClkCfg);
+ 
+     /* Console init */
+     BOARD_InitDebugConsole();
+     BOARD_ConfigMPU();
+ 
+-    /* Enable 156.25MHz clock to 10G ETH_CLKIN_P/ETH_CLKIN_N */
+-    BOARD_InitPCAL6524(&handle1);
+-    PCAL6524_SetDirection(&handle1, (1 << BOARD_PCAL6524_SI5332_RST), kPCAL6524_Output);
+-    PCAL6524_ClearPins(&handle1, (1 << BOARD_PCAL6524_SI5332_RST));
+-    SDK_DelayAtLeastUs(100000, SDK_DEVICE_MAXIMUM_CPU_CLOCK_FREQUENCY);
+-
+-    BOARD_InitPCAL6408_I2C5(&handle2);
+-    PCAL6408_SetDirection(&handle2, (1 << BOARD_PCAL6408_ETH_CLK_EN), kPCAL6408_Output);
+-    PCAL6408_ClearPins(&handle2, (1 << BOARD_PCAL6408_ETH_CLK_EN));
+-    SDK_DelayAtLeastUs(100000, SDK_DEVICE_MAXIMUM_CPU_CLOCK_FREQUENCY);
+-
+     /* Protocol configure */
+     BLK_CTRL_NETCMIX->CFG_LINK_MII_PROT = 0x00000522;
+     BLK_CTRL_NETCMIX->CFG_LINK_PCS_PROT_2 = 0x00000040;
+@@ -272,6 +230,11 @@ void BOARD_InitHardware(void)
+     {
+     }
+ 
++    NETC_IERB->L0BCR = NETC_IERB_L0BCR_MDIO_PHYAD_PRTAD(0x1);
++
++    NETC_IERB->CFG_ENETC_INST[2].EFAUXR = 4u;
++    NETC_IERB->CFG_ENETC_INST[2].ERIDAR = NETC_IERB_ERIDAR_PBUS(1u) | NETC_IERB_ERIDAR_RID(0x80u);
++
+     /* Lock the IERB. */
+     NETC_PRIV->NETCRR |= NETC_PRIV_NETCRR_LOCK_MASK;
+     while ((NETC_PRIV->NETCSR & NETC_PRIV_NETCSR_STATE_MASK) != 0U)
+diff --git a/_boards/imx95lpd5evk19/lwip_examples/lwip_ping/freertos/cm7/pin_mux.c b/_boards/imx95lpd5evk19/lwip_examples/lwip_ping/freertos/cm7/pin_mux.c
+index 24e072891..cd092610b 100644
+--- a/_boards/imx95lpd5evk19/lwip_examples/lwip_ping/freertos/cm7/pin_mux.c
++++ b/_boards/imx95lpd5evk19/lwip_examples/lwip_ping/freertos/cm7/pin_mux.c
+@@ -150,76 +150,6 @@ void BOARD_InitPins(void) {                                /*!< Function assigne
+                         HAL_PINCTRL_PLATFORM_IOMUXC_PAD_DSE(63U) |
+                         HAL_PINCTRL_PLATFORM_IOMUXC_PAD_FSEL1(2U) |
+                         HAL_PINCTRL_PLATFORM_IOMUXC_PAD_PD_MASK);
+-    HAL_PinctrlSetPinMux(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_ENET2_RD0__ETH1_RGMII_RD0, 0U);
+-    HAL_PinctrlSetPinCfg(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_ENET2_RD0__ETH1_RGMII_RD0, 
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_DSE(63U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_FSEL1(2U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_PD_MASK);
+-    HAL_PinctrlSetPinMux(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_ENET2_RD1__ETH1_RGMII_RD1, 0U);
+-    HAL_PinctrlSetPinCfg(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_ENET2_RD1__ETH1_RGMII_RD1, 
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_DSE(63U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_FSEL1(2U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_PD_MASK);
+-    HAL_PinctrlSetPinMux(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_ENET2_RD2__ETH1_RGMII_RD2, 0U);
+-    HAL_PinctrlSetPinCfg(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_ENET2_RD2__ETH1_RGMII_RD2, 
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_DSE(63U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_FSEL1(2U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_PD_MASK);
+-    HAL_PinctrlSetPinMux(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_ENET2_RD3__ETH1_RGMII_RD3, 0U);
+-    HAL_PinctrlSetPinCfg(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_ENET2_RD3__ETH1_RGMII_RD3, 
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_DSE(63U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_FSEL1(2U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_PD_MASK);
+-    HAL_PinctrlSetPinMux(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_ENET2_RXC__ETH1_RGMII_RX_CLK, 0U);
+-    HAL_PinctrlSetPinCfg(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_ENET2_RXC__ETH1_RGMII_RX_CLK, 
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_DSE(63U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_FSEL1(2U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_PD_MASK);
+-    HAL_PinctrlSetPinMux(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_ENET2_RX_CTL__ETH1_RGMII_RX_CTL, 0U);
+-    HAL_PinctrlSetPinCfg(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_ENET2_RX_CTL__ETH1_RGMII_RX_CTL, 
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_DSE(63U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_FSEL1(2U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_PD_MASK);
+-    HAL_PinctrlSetPinMux(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_ENET2_TD0__ETH1_RGMII_TD0, 0U);
+-    HAL_PinctrlSetPinCfg(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_ENET2_TD0__ETH1_RGMII_TD0, 
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_DSE(63U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_FSEL1(2U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_PD_MASK);
+-    HAL_PinctrlSetPinMux(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_ENET2_TD1__ETH1_RGMII_TD1, 0U);
+-    HAL_PinctrlSetPinCfg(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_ENET2_TD1__ETH1_RGMII_TD1, 
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_DSE(63U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_FSEL1(2U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_PD_MASK);
+-    HAL_PinctrlSetPinMux(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_ENET2_TD2__ETH1_RGMII_TD2, 0U);
+-    HAL_PinctrlSetPinCfg(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_ENET2_TD2__ETH1_RGMII_TD2, 
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_DSE(63U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_FSEL1(2U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_PD_MASK);
+-    HAL_PinctrlSetPinMux(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_ENET2_TD3__ETH1_RGMII_TD3, 0U);
+-    HAL_PinctrlSetPinCfg(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_ENET2_TD3__ETH1_RGMII_TD3, 
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_DSE(63U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_FSEL1(2U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_PD_MASK);
+-    HAL_PinctrlSetPinMux(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_ENET2_TXC__ETH1_RGMII_TX_CLK, 0U);
+-    HAL_PinctrlSetPinCfg(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_ENET2_TXC__ETH1_RGMII_TX_CLK, 
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_DSE(63U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_FSEL1(2U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_PD_MASK);
+-    HAL_PinctrlSetPinMux(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_ENET2_TX_CTL__ETH1_RGMII_TX_CTL, 0U);
+-    HAL_PinctrlSetPinCfg(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_ENET2_TX_CTL__ETH1_RGMII_TX_CTL, 
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_DSE(63U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_FSEL1(2U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_PD_MASK);
+-    HAL_PinctrlSetPinMux(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_GPIO_IO08__LPI2C7_SDA, 1U);
+-    HAL_PinctrlSetPinCfg(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_GPIO_IO08__LPI2C7_SDA, 
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_DSE(15U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_FSEL1(2U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_OD_MASK);
+-    HAL_PinctrlSetPinMux(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_GPIO_IO09__LPI2C7_SCL, 1U);
+-    HAL_PinctrlSetPinCfg(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_GPIO_IO09__LPI2C7_SCL, 
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_DSE(15U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_FSEL1(2U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_OD_MASK);
+     HAL_PinctrlSetPinMux(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_GPIO_IO14__LPUART3_TX, 0U);
+     HAL_PinctrlSetPinCfg(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_GPIO_IO14__LPUART3_TX, 
+                         HAL_PINCTRL_PLATFORM_IOMUXC_PAD_DSE(15U) |
+@@ -230,16 +160,6 @@ void BOARD_InitPins(void) {                                /*!< Function assigne
+                         HAL_PINCTRL_PLATFORM_IOMUXC_PAD_DSE(15U) |
+                         HAL_PINCTRL_PLATFORM_IOMUXC_PAD_FSEL1(2U) |
+                         HAL_PINCTRL_PLATFORM_IOMUXC_PAD_PD_MASK);
+-    HAL_PinctrlSetPinMux(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_GPIO_IO22__LPI2C5_SDA, 1U);
+-    HAL_PinctrlSetPinCfg(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_GPIO_IO22__LPI2C5_SDA, 
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_DSE(15U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_FSEL1(2U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_OD_MASK);
+-    HAL_PinctrlSetPinMux(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_GPIO_IO23__LPI2C5_SCL, 1U);
+-    HAL_PinctrlSetPinCfg(HAL_PINCTRL_PLATFORM_IOMUXC_PAD_GPIO_IO23__LPI2C5_SCL, 
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_DSE(15U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_FSEL1(2U) |
+-                        HAL_PINCTRL_PLATFORM_IOMUXC_PAD_OD_MASK);
+ }
+ 
+ /***********************************************************************************************************************
+-- 
+2.34.1
+
